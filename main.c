@@ -19,7 +19,8 @@
 #define HUMIDITY_DRIFT 3
 #define PRESSURE_DRIFT 5
 
-/* TODO: Don't they need to be initialized? */
+static const umode_t proc_file_mode = 0666U;
+
 struct sensor_state {
 	int temperature; /* in Celcius */
 	int humidity;	 /* in percents */
@@ -117,11 +118,8 @@ s32 get_random_value(u8 range) {
 int __init thermometer_sensor_init(void) {
 	pr_info("thermometer_sensor_init\n");
 
-	/* TODO: Turn them into macros for the sake of the kernel's style. */
-	umode_t kProcFileMode = 0666; /* read/write for all rw-rw-rw- */
-
 	thermometer_sensor_proc_dir_entry = proc_create(PROC_FILENAME,
-		kProcFileMode, NULL, &thermometer_sensor_proc_ops);
+		proc_file_mode, NULL, &thermometer_sensor_proc_ops);
 	if (thermometer_sensor_proc_dir_entry == NULL) {
 		pr_err("Failed to create /proc/%s", PROC_FILENAME);
 		return -ENOMEM;
