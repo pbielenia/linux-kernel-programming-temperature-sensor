@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0
+
 #include <linux/init.h>
 #include <linux/module.h>
 #include <linux/printk.h>
@@ -18,8 +20,6 @@ static struct sensor_state sensor_state = {
 	.humidity = 55,
 	.pressure = 1013,
 };
-
-MODULE_LICENSE("GPL");
 
 static int __init thermometer_sensor_init(void);
 static void __exit thermometer_sensor_exit(void);
@@ -99,3 +99,8 @@ ssize_t thermometer_sensor_write(struct file* file,
 
 module_init(thermometer_sensor_init);
 module_exit(thermometer_sensor_exit);
+
+MODULE_LICENSE("GPL");
+MODULE_AUTHOR("Pierre Dolas");
+MODULE_DESCRIPTION("Dummy thermometer /proc driver");
+MODULE_VERSION("1.0");
