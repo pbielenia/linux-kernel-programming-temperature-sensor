@@ -10,7 +10,11 @@
 
 #define PROC_FILENAME "thermometer_sensor"
 
-/* Specifies maximum values of a change between consecutive reads. */
+/* -------------------------------------------------------------------------
+ * Module-wide variables and constants
+ * ------------------------------------------------------------------------- */
+/* Simulated temperature drift to emulate gradual change in readings between
+ * subsequent /proc reads. */
 #define TEMPERATURE_DRIFT 2
 #define HUMIDITY_DRIFT 3
 #define PRESSURE_DRIFT 5
@@ -28,6 +32,9 @@ static struct sensor_state sensor_state = {
 	.pressure = 1013,
 };
 
+/* -------------------------------------------------------------------------
+ * Function prototypes
+ * ------------------------------------------------------------------------- */
 static int __init thermometer_sensor_init(void);
 static void __exit thermometer_sensor_exit(void);
 static int thermometer_sensor_show(struct seq_file*, void*);
@@ -37,6 +44,9 @@ static ssize_t thermometer_sensor_write(
 
 static int get_random_value(u8 range);
 
+/* -------------------------------------------------------------------------
+ * /proc interface state and operations
+ * ------------------------------------------------------------------------- */
 static struct proc_dir_entry* thermometer_sensor_proc_dir_entry;
 
 /* Must outlive the proc file. */
@@ -48,41 +58,9 @@ static const struct proc_ops thermometer_sensor_proc_ops = {
 	.proc_release = single_release,
 };
 
-int __init thermometer_sensor_init(void) {
-	pr_info("thermometer_sensor_init\n");
-
-	/* TODO: Turn them into macros for the sake of the kernel's style. */
-	umode_t kProcFileMode = 0666; /* read/write for all rw-rw-rw- */
-
-	thermometer_sensor_proc_dir_entry = proc_create(PROC_FILENAME,
-		kProcFileMode, NULL, &thermometer_sensor_proc_ops);
-	if (thermometer_sensor_proc_dir_entry == NULL) {
-		pr_err("Failed to create /proc/%s", PROC_FILENAME);
-		return -ENOMEM;
-	}
-
-	return 0;
-}
-
-void __exit thermometer_sensor_exit(void) {
-	pr_info("thermometer_sensor_exit\n");
-	proc_remove(thermometer_sensor_proc_dir_entry);
-}
-
-int thermometer_sensor_show(struct seq_file* seq_file, void*) {
-	struct sensor_state* state = seq_file->private;
-
-	state->temperature += get_random_value(TEMPERATURE_DRIFT);
-	state->humidity += get_random_value(HUMIDITY_DRIFT);
-	state->pressure += get_random_value(PRESSURE_DRIFT);
-
-	seq_printf(seq_file, "temperature = %d°C\n", state->temperature);
-	seq_printf(seq_file, "humidity = %d%%\n", state->humidity);
-	seq_printf(seq_file, "pressure = %d hPa\n", state->pressure);
-
-	return 0;
-}
-
+/* -------------------------------------------------------------------------
+ * /proc interface implementation
+ * ------------------------------------------------------------------------- */
 int thermometer_sensor_open(struct inode* inode, struct file* file) {
 	return single_open(file, thermometer_sensor_show, &sensor_state);
 }
@@ -110,6 +88,20 @@ ssize_t thermometer_sensor_write(struct file* file,
 	return bytes_to_write;
 }
 
+int thermometer_sensor_show(struct seq_file* seq_file, void*) {
+	struct sensor_state* state = seq_file->private;
+
+	state->temperature += get_random_value(TEMPERATURE_DRIFT);
+	state->humidity += get_random_value(HUMIDITY_DRIFT);
+	state->pressure += get_random_value(PRESSURE_DRIFT);
+
+	seq_printf(seq_file, "temperature = %d°C\n", state->temperature);
+	seq_printf(seq_file, "humidity = %d%%\n", state->humidity);
+	seq_printf(seq_file, "pressure = %d hPa\n", state->pressure);
+
+	return 0;
+}
+
 s32 get_random_value(u8 range) {
 	if (range == 0) {
 		return 0;
@@ -119,9 +111,36 @@ s32 get_random_value(u8 range) {
 	return (s32)random - range;
 }
 
+/* -------------------------------------------------------------------------
+ * Module init/exit
+ * ------------------------------------------------------------------------- */
+int __init thermometer_sensor_init(void) {
+	pr_info("thermometer_sensor_init\n");
+
+	/* TODO: Turn them into macros for the sake of the kernel's style. */
+	umode_t kProcFileMode = 0666; /* read/write for all rw-rw-rw- */
+
+	thermometer_sensor_proc_dir_entry = proc_create(PROC_FILENAME,
+		kProcFileMode, NULL, &thermometer_sensor_proc_ops);
+	if (thermometer_sensor_proc_dir_entry == NULL) {
+		pr_err("Failed to create /proc/%s", PROC_FILENAME);
+		return -ENOMEM;
+	}
+
+	return 0;
+}
+
+void __exit thermometer_sensor_exit(void) {
+	pr_info("thermometer_sensor_exit\n");
+	proc_remove(thermometer_sensor_proc_dir_entry);
+}
+
 module_init(thermometer_sensor_init);
 module_exit(thermometer_sensor_exit);
 
+/* -------------------------------------------------------------------------
+ * Module metadata
+ * ------------------------------------------------------------------------- */
 MODULE_LICENSE("GPL");
 MODULE_AUTHOR("Pierre Dolas");
 MODULE_DESCRIPTION("Dummy thermometer /proc driver");
