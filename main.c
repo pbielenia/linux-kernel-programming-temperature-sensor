@@ -13,12 +13,6 @@
 /* -------------------------------------------------------------------------
  * Module-wide variables and constants
  * ------------------------------------------------------------------------- */
-/* Simulated temperature drift to emulate gradual change in readings between
- * subsequent /proc reads. */
-#define TEMPERATURE_DRIFT 2
-#define HUMIDITY_DRIFT 3
-#define PRESSURE_DRIFT 5
-
 static const umode_t proc_file_mode = 0666U;
 
 struct sensor_state {
@@ -27,10 +21,22 @@ struct sensor_state {
 	int pressure;	 /* in hPa */
 };
 
+struct simulation_state {
+	s8 temperature_drift;
+	s8 humidity_drift;
+	s8 pressure_drift;
+};
+
 static struct sensor_state sensor_state = {
 	.temperature = 23,
 	.humidity = 55,
 	.pressure = 1013,
+};
+
+static struct simulation_state simulation_state = {
+	.temperature_drift = 2,
+	.humidity_drift = 3,
+	.pressure_drift = 5,
 };
 
 /* -------------------------------------------------------------------------
@@ -92,9 +98,10 @@ ssize_t thermometer_sensor_write(struct file* file,
 int thermometer_sensor_show(struct seq_file* seq_file, void*) {
 	struct sensor_state* state = seq_file->private;
 
-	state->temperature += get_random_value(TEMPERATURE_DRIFT);
-	state->humidity += get_random_value(HUMIDITY_DRIFT);
-	state->pressure += get_random_value(PRESSURE_DRIFT);
+	state->temperature +=
+		get_random_value(simulation_state.temperature_drift);
+	state->humidity += get_random_value(simulation_state.humidity_drift);
+	state->pressure += get_random_value(simulation_state.pressure_drift);
 
 	seq_printf(seq_file, "temperature = %d°C\n", state->temperature);
 	seq_printf(seq_file, "humidity = %d%%\n", state->humidity);
