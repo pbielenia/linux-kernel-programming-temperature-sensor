@@ -25,6 +25,10 @@ struct simulation_state {
 	s8 temperature_drift;
 	s8 humidity_drift;
 	s8 pressure_drift;
+	bool temperature_min_is_set;
+	bool temperature_max_is_set;
+	s8 temperature_min;
+	s8 temperature_max;
 };
 
 static struct sensor_state sensor_state = {
@@ -37,6 +41,10 @@ static struct simulation_state simulation_state = {
 	.temperature_drift = 2,
 	.humidity_drift = 3,
 	.pressure_drift = 5,
+	.temperature_min_is_set = false,
+	.temperature_max_is_set = false,
+	.temperature_min = 0,
+	.temperature_max = 0,
 };
 
 /* -------------------------------------------------------------------------
@@ -48,6 +56,9 @@ static int thermometer_sensor_show(struct seq_file*, void*);
 static int thermometer_sensor_open(struct inode*, struct file*);
 static ssize_t thermometer_sensor_write(
 	struct file*, const char __user*, size_t, loff_t*);
+
+static bool set_temperature_min(int new_value);
+static bool set_temperature_max(int new_value);
 
 static int get_random_value(u8 range);
 
@@ -92,14 +103,83 @@ ssize_t thermometer_sensor_write(struct file* file,
 	message[bytes_to_write] = '\0';
 	pr_info("received: %s\n", message);
 
+	int command_value;
+
+	if (sscanf(message, "set_temperature=%d", &command_value) == 1) {
+		sensor_state.temperature = command_value;
+	} else if (sscanf(message, "set_temperature_min=%d", &command_value) ==
+		1) {
+		if (set_temperature_min(command_value) == false) {
+			return -EINVAL;
+		}
+	} else if (sscanf(message, "set_temperature_max=%d", &command_value) ==
+		1) {
+		if (set_temperature_max(command_value) == false) {
+			return -EINVAL;
+		}
+	} else {
+		pr_warn("could not parse received command: %s\n", message);
+		return -EINVAL;
+	}
+
 	return bytes_to_write;
+}
+
+bool set_temperature_min(int new_value) {
+	if (simulation_state.temperature_max_is_set &&
+		new_value > simulation_state.temperature_max) {
+		pr_warn("Tried setting `set_temperature_min=%d`, which "
+			"is greater than the currently set "
+			"`set_temperature_max=%d`",
+			new_value, simulation_state.temperature_max);
+		return false;
+	}
+
+	if (sensor_state.temperature < new_value) {
+		sensor_state.temperature = new_value;
+	}
+
+	simulation_state.temperature_min = new_value;
+	simulation_state.temperature_min_is_set = true;
+
+	return true;
+}
+
+bool set_temperature_max(int new_value) {
+	if (simulation_state.temperature_min_is_set &&
+		new_value < simulation_state.temperature_min) {
+		pr_warn("Tried setting `set_temperature_max=%d`, which "
+			"is lower than the currently set "
+			"`set_temperature_min=%d`",
+			new_value, simulation_state.temperature_min);
+		return false;
+	}
+
+	if (sensor_state.temperature > new_value) {
+		sensor_state.temperature = new_value;
+	}
+
+	simulation_state.temperature_max = new_value;
+	simulation_state.temperature_max_is_set = true;
+
+	return true;
 }
 
 int thermometer_sensor_show(struct seq_file* seq_file, void*) {
 	struct sensor_state* state = seq_file->private;
 
-	state->temperature +=
+	int new_temperature = state->temperature +
 		get_random_value(simulation_state.temperature_drift);
+	if (simulation_state.temperature_min_is_set &&
+		new_temperature < simulation_state.temperature_min) {
+		new_temperature = simulation_state.temperature_min;
+	}
+	if (simulation_state.temperature_max_is_set &&
+		new_temperature > simulation_state.temperature_max) {
+		new_temperature = simulation_state.temperature_max;
+	}
+	state->temperature = new_temperature;
+
 	state->humidity += get_random_value(simulation_state.humidity_drift);
 	state->pressure += get_random_value(simulation_state.pressure_drift);
 
